@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hold the relic</title>
+<meta name="claude:search" content="A Twitch-style tower defense game where chat is the enemy. The player builds three kinds of towers along one forest path while chatters spend shared energy on !rush, !tank and !swarm to send monsters carrying their usernames. Dusk teal forest board with a side panel for chat commands, a feed and a saboteur leaderboard. Also known as chat versus streamer, a TD.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--deep:#0d2b30;--panel:#143b40;--line:#2b6165;--ink:#fff4e0;--soft:#b9d5cf;--relic:#7ff0ff;--portal:#ff4f8b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--ink);font:500 17px/1.35 "Barlow Semi Condensed","Arial Narrow",sans-serif;overflow-x:clip}
+#app{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) 310px}
+main{padding:12px 16px;display:flex;flex-direction:column;align-items:center;gap:10px}
+main>*{width:min(100%,calc((100vh - 172px)*1.714));min-width:min(100%,520px)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px}
+h1{font:600 34px/1 "Grenze Gotisch",Georgia,serif;margin:0 auto 0 0}
+.stat{color:var(--soft);white-space:nowrap}.stat b{color:var(--ink);font-size:25px;font-variant-numeric:tabular-nums;margin-left:4px}
+#board{position:relative;aspect-ratio:960/560;border-radius:10px;overflow:hidden;background:#1d5752}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.pad{position:absolute;width:max(7%,44px);aspect-ratio:1;transform:translate(-50%,-50%);background:none;border:0;border-radius:50%;cursor:pointer;padding:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.act,.tool,.cmd,#start,#join{min-height:44px;border:0;border-radius:8px;cursor:pointer;padding:6px 14px;background:var(--panel);text-align:left}
+.act{flex:1 1 150px;display:grid;grid-template-columns:1fr auto;column-gap:8px;line-height:1.2}
+.act b,.cmd b{font-size:18px}.act span{color:var(--soft);font-size:15px;grid-column:1/-1}.act i{font-style:normal;font-weight:700;color:#ffd56b}
+.act:hover:not(:disabled),.tool:hover,.cmd:hover{background:#1d5055}
+.act:disabled{opacity:.5;cursor:default}
+#bar{display:flex;flex-wrap:wrap;gap:8px;min-height:58px}
+[hidden]{display:none!important}
+.tool{text-align:center;min-width:58px}
+#cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:12px;background:#0a2327c4}
+#cover h2{font:600 clamp(28px,5vw,48px)/1 "Grenze Gotisch",Georgia,serif;margin:0}
+#cover p{margin:0;max-width:44ch;white-space:pre-line}
+#start{background:var(--relic);color:#08272c;font-weight:700;font-size:19px;padding:8px 26px}
+aside{background:#0a2327;padding:14px 16px;display:flex;flex-direction:column;gap:12px;max-height:100vh;position:sticky;top:0}
+aside h2{font:600 26px/1 "Grenze Gotisch",Georgia,serif;margin:0}
+aside h3{font-size:16px;margin:0 0 4px;color:var(--soft)}
+#meter{height:26px;border-radius:6px;background:#3b1730;position:relative;overflow:hidden}
+#fill{position:absolute;inset:0;background:#c42563;transform-origin:left}
+#meter span{position:relative;padding:0 10px;line-height:26px;font-weight:700}
+.cmds{display:grid;gap:6px}
+.cmd{display:flex;justify-content:space-between;gap:8px;align-items:center;background:#3b1730}.cmd:hover{background:#56213f}
+.cmd span{color:#f3bfd2;font-size:15px}
+#note{min-height:23px;margin:0;color:#ffb3cd;font-size:15px}
+#feed{flex:1 1 140px;min-height:140px;overflow:auto;display:flex;flex-direction:column;gap:3px;font-size:16px}
+#feed b{color:#ff9dbd}#feed .herald{color:var(--relic)}#feed .leak{font-weight:700}
+#top{margin:0;padding-left:20px}
+form{display:flex;gap:6px;flex-wrap:wrap}form label{flex-basis:100%;color:var(--soft);font-size:16px}
+#channel{flex:1;height:44px;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+#join{background:#8e5cff;color:#fff;font-weight:700}
+#link{margin:0;font-size:15px;color:var(--soft)}
+.obs{color-scheme:normal;--z:1}.obs body,.obs #board{background:none}
+.obs #app{zoom:var(--z)}.obs main>*{width:min(100%,calc((100vh/var(--z) - 192px)*1.714))}
+.obs header,.obs aside{background:#0a2327e0}.obs header{padding:6px 12px;border-radius:10px}.obs aside{max-height:calc(100vh/var(--z));height:calc(100vh/var(--z))}.obs #tw{display:none}
+@media(min-width:1600px){.obs{--z:1.4}}
+@media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}main>*{width:100%;min-width:0}aside{position:static;max-height:none}#feed{max-height:200px}}
+@media(max-width:560px){header{gap:2px 12px}h1{flex-basis:100%;font-size:32px}.stat{margin-right:auto}.stat b{font-size:21px}.act{flex-basis:100%}#cover p{font-size:15px;line-height:1.25}}
+</style></head><body>
+<div id="app">
+<main>
+ <header><h1>Hold the relic</h1>
+  <span class="stat">Relic<b id="hp"></b></span><span class="stat">Gold<b id="gold"></b></span><span class="stat">Wave<b id="wave"></b></span>
+  <span><button class="tool" id="pause">Pause</button> <button class="tool" id="speed" aria-label="Game speed">1x</button> <button class="tool" id="mute">Sound on</button></span>
+ </header>
+ <div id="board"><canvas id="c" aria-label="Game board"></canvas>
+  <div id="cover"><h2 id="ct"></h2><p id="cp"></p><button id="start"></button></div></div>
+ <div id="bar">
+  <button class="act" data-k="bolt"></button><button class="act" data-k="cannon"></button><button class="act" data-k="frost"></button>
+  <button class="act" id="up"></button><button class="act" id="sell"></button></div>
+</main>
+<aside>
+ <h2>Chat is the enemy</h2>
+ <div id="meter"><div id="fill"></div><span id="en"></span></div>
+ <div class="cmds" id="cmds"></div><p id="note" role="status"></p>
+ <div><h3>Most relic damage</h3><ol id="top"></ol></div>
+ <div id="feed" tabindex="0" aria-label="Battle feed"></div>
+ <form id="tw"><label for="channel">Twitch channel</label><input id="channel" autocomplete="off" spellcheck="false" maxlength="25" placeholder="channel name"><button id="join">Connect</button></form>
+ <p id="link" role="status">Simulated chat is playing.</p>
+</aside></div>
+<script>
+{
+// ?obs=1 drops the page and forest backgrounds, so the game can sit over a stream scene.
+const OBS=new URLSearchParams(location.search).has('obs');document.documentElement.classList.toggle('obs',OBS);
+const $=i=>document.getElementById(i), W=960, H=560, WAVE=45, MAXE=100, COOL=4, MAXL=5;
+const PATH=[[-30,120],[250,120],[250,300],[120,300],[120,460],[430,460],[430,180],[620,180],[620,420],[800,420],[800,150],[885,150]];
+const PADS=[[60,210],[180,208],[335,60],[335,205],[335,350],[190,382],[525,90],[525,265],[525,400],[710,205],[710,340],[885,290]];
+// Balance lives in these two tables plus the constants, hpMul() and regen() below them.
+const TOWERS={
+ bolt:{name:'Crossbow',text:'Fast bolts, one target',cost:50,dmg:10,rate:.42,range:150},
+ cannon:{name:'Cannon',text:'Slow shells, area damage',cost:80,dmg:24,rate:1.25,range:135,splash:58},
+ frost:{name:'Frost crystal',text:'Pulse that slows everyone near',cost:70,dmg:5,rate:1.1,range:112}};
+const FOES={
+ rush:{name:'Runner',text:'fast',cost:10,hp:42,speed:92,gold:5,hurt:1,r:15,n:1},
+ tank:{name:'Brute',text:'tough, hits for 4',cost:30,hp:210,speed:40,gold:15,hurt:4,r:24,n:1},
+ swarm:{name:'Imps',text:'pack of five',cost:20,hp:25,speed:70,gold:2,hurt:1,r:9,n:5}};
+const MEND=3, UP=1.18, DOWN=.95, FLARE=8, PUSH=700;
+// Heat keeps the fight close: it climbs each wave the relic is untouched and drops with every point of damage.
+// The base growth never eases, so chat always wins in the end.
+const hpMul=w=>1.07**(w-1)*S.heat, regen=w=>5+.5*w;
+const NAMES=['pixel_moth','grumblecake','NoScopeNana','lurker_4041','tofu_knight','bigfrogenergy','MapleStatic','sir_lagsalot','queenofcrumbs','oatmilk_orc','zed_is_dead','wobblegoblin'];
+const HERALD={wave:['The next wave is larger. I counted twice.','They are learning the path. So is everyone.','Your chat is remarkably organised. Unfortunately.'],
+ brute:['Large. Slow. Convinced it was neither.','It fell exactly where I predicted.'],
+ leak:['The relic threw them back. Do not make a habit of it.','That one touched the relic. I felt it.','A door is only as good as its hinges.'],
+ low:['The relic is cracking. This is not a metaphor.']};
+const pick=a=>a[Math.random()*a.length|0], dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const segs=PATH.slice(1).map((p,i)=>({a:PATH[i],b:p,l:Math.hypot(p[0]-PATH[i][0],p[1]-PATH[i][1])}));
+const LEN=segs.reduce((s,g)=>s+g.l,0);
+const at=d=>{for(const s of segs){if(d<=s.l){const k=d/s.l;return[s.a[0]+(s.b[0]-s.a[0])*k,s.a[1]+(s.b[1]-s.a[1])*k,s.b[0]<s.a[0]?-1:1]}d-=s.l}return[885,150,1]};
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
+
+const fresh=()=>({phase:'ready',t:0,wave:1,hp:20,heat:1,hurtWave:0,flare:0,gold:150,energy:30,full:0,sim:1,id:0,kills:0,foes:[],tw:PADS.map(()=>null),dmg:{}});
+let S=fresh(), sel=3, paused=false, speed=1, mute=false, shots=[], fx=[], shake=0, cool=new Map(), live=false;
+
+// ---------- Rules ----------
+function spawn(k,who){
+  const f=FOES[k], hp=f.hp*hpMul(S.wave);
+  for(let i=0;i<f.n;i++){const e={id:++S.id,k,who,hp,max:hp,d:-i*20,slow:0,hit:0,x:0,y:0,face:1};[e.x,e.y,e.face]=at(e.d);S.foes.push(e)}
+}
+// Returns '' when the command worked, otherwise the reason it did not.
+function command(k,who){
+  const f=FOES[k];
+  if(S.phase!=='play'||paused)return'The fight is not running.';
+  const wait=(cool.get(who)||0)-S.t;
+  if(wait>0)return`Cooling down, ${Math.ceil(wait)}s left.`;
+  if(S.energy<f.cost)return`${f.name} needs ${f.cost} energy.`;
+  S.energy-=f.cost;cool.set(who,S.t+COOL);spawn(k,who);
+  feed(who,` sent ${f.n>1?'':/^[AEIOU]/.test(f.name)?'an ':'a '}${f.name}`);return'';
+}
+function hurt(e,n,slow){
+  if(e.hp<=0)return;
+  e.hp-=n;e.hit=.1;if(slow)e.slow=1.5;
+  if(e.hp<=0){const f=FOES[e.k];S.gold+=f.gold;S.kills++;burst(e.x,e.y,e.k==='tank'?16:7,'#ff4f8b');float(e.x,e.y-20,'+'+f.gold,'#ffd56b');
+    if(e.k==='tank'){shake=Math.max(shake,4);if(Math.random()<.4)herald('brute')}beep(e.k==='tank'?90:190,.09)}
+}
+const stat=t=>{const b=TOWERS[t.k];return{...b,dmg:b.dmg*1.55**(t.l-1),range:b.range+(t.l-1)*9}};
+const upCost=t=>Math.round(TOWERS[t.k].cost*(.6+.65*t.l)/5)*5, sellGold=t=>Math.round(t.spent*.7);
+function build(i,k){const b=TOWERS[k];if(S.tw[i]||S.gold<b.cost||S.phase==='over')return false;S.gold-=b.cost;S.tw[i]={k,l:1,cd:0,a:0,spent:b.cost};beep(420,.08);return true}
+function upgrade(i){const t=S.tw[i];if(!t||t.l>=MAXL||S.gold<upCost(t)||S.phase==='over')return false;const c=upCost(t);S.gold-=c;t.spent+=c;t.l++;burst(...PADS[i],10,'#7ff0ff');beep(620,.1);return true}
+function sell(i){const t=S.tw[i];if(!t||S.phase==='over')return false;S.gold+=sellGold(t);S.tw[i]=null;beep(240,.08);return true}
+
+function step(dt){
+  S.t+=dt;
+  if(S.t>=S.wave*WAVE){if(S.hurtWave!==S.wave){S.heat*=UP;S.hp=Math.min(20,S.hp+MEND)}S.wave++;S.gold+=20+5*S.wave;float(480,60,`Wave ${S.wave}`,'#fff4e0',34);if(S.wave%2)herald('wave')}
+  S.energy=Math.min(MAXE,S.energy+regen(S.wave)*dt);
+  // Simulated chatters, until a real channel is connected.
+  if(!live&&(S.sim-=dt)<=0){S.sim=.6+Math.random()*2.2;const k=pick(['rush','rush','swarm','tank']);command(k,pick(NAMES))}
+  // A quiet chat never stalls the run: unspent energy goes to the portal.
+  S.full=S.energy>=MAXE?S.full+dt:0;
+  if(S.full>3){S.full=0;const k=pick(Object.keys(FOES));S.energy-=FOES[k].cost;spawn(k,'The Portal');feed('The Portal',' grew tired of waiting')}
+  for(const e of S.foes){
+    e.slow=Math.max(0,e.slow-dt);e.hit=Math.max(0,e.hit-dt);
+    e.d+=FOES[e.k].speed*(e.slow?.5:1)*dt;[e.x,e.y,e.face]=at(e.d);
+    if(e.d>=LEN&&e.hp>0){const h=Math.min(S.hp,FOES[e.k].hurt),before=S.hp;e.hp=0;S.hp-=h;S.hurtWave=S.wave;S.heat=Math.max(1,S.heat*DOWN**h);
+      // A struck relic flares and throws the column back, so one breach is a scare and not an instant loss.
+      if(S.t>=S.flare){S.flare=S.t+FLARE;for(const o of S.foes)if(o.hp>0&&o.d>0)o.d=Math.max(0,o.d-PUSH);fx.push({ring:420,x:892,y:118,t:.7,m:.7})}
+      if(h){if(e.who!=='The Portal')S.dmg[e.who]=(S.dmg[e.who]||0)+h;feed(e.who,` hit the relic for ${h}`,'leak');shake=12;burst(885,150,14,'#7ff0ff');beep(60,.25);
+        if(before>6&&S.hp<=6)herald('low');else if(Math.random()<.2)herald('leak')}}
+  }
+  S.tw.forEach((t,i)=>{
+    if(!t)return;t.cd-=dt;if(t.cd>0)return;
+    const b=stat(t),p={x:PADS[i][0],y:PADS[i][1]},near=S.foes.filter(e=>e.hp>0&&e.d>0&&dist(e,p)<=b.range);
+    if(!near.length)return;t.cd=b.rate;
+    if(t.k==='frost'){for(const e of near)hurt(e,b.dmg,true);fx.push({ring:b.range,x:p.x,y:p.y,t:.45,m:.45});return}
+    const e=near.reduce((a,c)=>c.d>a.d?c:a);t.a=Math.atan2(e.y-p.y,e.x-p.x);
+    shots.push({x:p.x+Math.cos(t.a)*20,y:p.y-14+Math.sin(t.a)*20,to:e.id,tx:e.x,ty:e.y,dmg:b.dmg,splash:b.splash||0,v:b.splash?330:560});
+  });
+  for(const s of shots){
+    const e=S.foes.find(e=>e.id===s.to&&e.hp>0);if(e){s.tx=e.x;s.ty=e.y}
+    const dx=s.tx-s.x,dy=s.ty-s.y,l=Math.hypot(dx,dy),m=s.v*dt;
+    if(l>m){s.x+=dx/l*m;s.y+=dy/l*m;continue}
+    s.done=true;
+    if(s.splash){for(const o of S.foes)if(dist(o,{x:s.tx,y:s.ty})<=s.splash)hurt(o,s.dmg);fx.push({ring:s.splash,hot:1,x:s.tx,y:s.ty,t:.3,m:.3})}
+    else if(e)hurt(e,s.dmg);
+  }
+  shots=shots.filter(s=>!s.done);S.foes=S.foes.filter(e=>e.hp>0);
+  if(S.hp<=0)over();
+}
+function decay(dt){shake=Math.max(0,shake-dt*30);for(const f of fx){f.t-=dt;if(f.vx!==undefined){f.x+=f.vx*dt;f.y+=f.vy*dt}}fx=fx.filter(f=>f.t>0)}
+function burst(x,y,n,c){for(let i=0;i<n;i++){const a=Math.random()*6.3,v=40+Math.random()*110;fx.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c,t:.45,m:.45})}}
+function float(x,y,text,c,size=17){fx.push({x,y,vx:0,vy:-26,text,c,size,t:1.1,m:1.1})}
+
+// ---------- Panel ----------
+function feed(who,text,cls=''){
+  const d=document.createElement('div'),b=document.createElement('b');d.className=cls;b.textContent=who;d.append(b,text);
+  $('feed').prepend(d);while($('feed').childElementCount>40)$('feed').lastChild.remove();
+}
+const herald=k=>{feed('Herald',': '+pick(HERALD[k]),'herald')};
+const set=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+const acts=[...document.querySelectorAll('[data-k]')];
+const card=(el,n,c,t,off)=>{const h=`<b>${n}</b><i>${c}</i><span>${t}</span>`;if(el._h!==h)el.innerHTML=el._h=h;el.disabled=off};
+const ranks=()=>Object.entries(S.dmg).sort((a,b)=>b[1]-a[1]);
+let topKey='';
+function hud(){
+  set($('hp'),`${S.hp}/20`);set($('gold'),`${S.gold}`);set($('wave'),`${S.wave}`);
+  set($('en'),`${Math.floor(S.energy)} chat energy`);$('fill').style.transform=`scaleX(${S.energy/MAXE})`;
+  const t=S.tw[sel],end=S.phase==='over';
+  acts.forEach((b,i)=>{b.hidden=!!t;const k=TOWERS[b.dataset.k];card(b,k.name,k.cost,`${k.text} (${i+1})`,end||S.gold<k.cost)});
+  $('up').hidden=$('sell').hidden=!t;
+  if(t){const m=t.l>=MAXL;card($('up'),m?`${TOWERS[t.k].name} is maxed`:`Upgrade to level ${t.l+1}`,m?'':upCost(t),m?'Nothing left to teach it':'More damage and range (U)',end||m||S.gold<upCost(t));card($('sell'),'Sell','+'+sellGold(t),`${TOWERS[t.k].name}, level ${t.l} (S)`,end)}
+  const r=ranks().slice(0,3),key=JSON.stringify(r);
+  if(key!==topKey||!$('top').firstChild){topKey=key;$('top').replaceChildren(...(r.length?r:[['Nobody has broken through yet']]).map(([n,v])=>{const l=document.createElement('li');l.textContent=v?`${n}, ${v}`:n;if(!v)l.style.listStyle='none';return l}))}
+  PADS.forEach((_,i)=>{const p=pads[i],q=S.tw[i],a=`Spot ${i+1}: ${q?`${TOWERS[q.k].name} level ${q.l}`:'empty'}`;if(p.ariaLabel!==a)p.ariaLabel=a});
+}
+function cover(){
+  $('cover').hidden=S.phase==='play'&&!paused;
+  if(S.phase==='ready'){set($('ct'),'Defend the relic from chat');set($('cp'),'Pick a stone pad, then build a tower below the board. Chatters send the monsters, and every kill pays you gold.');set($('start'),'Start the fight')}
+  else if(S.phase==='over'){const m=ranks()[0],best=+store('htr-best')||S.wave;set($('ct'),`Chat broke the relic on wave ${S.wave}`);set($('cp'),`${S.kills} monsters stopped. Best run: wave ${best}.${m?`\nTop saboteur: ${m[0]}, ${m[1]} damage.`:''}`);set($('start'),'Fight again')}
+  else{set($('ct'),'Paused');set($('cp'),'Chat is waiting.');set($('start'),'Resume')}
+  set($('pause'),paused?'Resume':'Pause');$('pause').disabled=S.phase!=='play';
+}
+function over(){S.phase='over';store('htr-best',Math.max(+store('htr-best')||0,S.wave));beep(45,.7);cover()}
+function togglePause(){if(S.phase==='play'){paused=!paused;cover()}}
+
+let ac;
+function beep(f,len){
+  if(mute)return;
+  try{ac??=new AudioContext();if(ac.state!=='running'){ac.resume();return}
+    const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f*1.4,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f,ac.currentTime+len);
+    g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch{}
+}
+
+const pads=PADS.map(([x,y],i)=>{const b=document.createElement('button');b.className='pad';b.style.left=x/W*100+'%';b.style.top=y/H*100+'%';b.onclick=()=>{sel=i};$('board').insertBefore(b,$('cover'));return b});
+$('cmds').innerHTML=Object.entries(FOES).map(([k,f])=>`<button class="cmd" data-c="${k}"><b>!${k}</b><span>${f.name}, ${f.text}</span><b>${f.cost}</b></button>`).join('');
+$('cmds').onclick=e=>{const k=e.target.closest('[data-c]')?.dataset.c;if(k)$('note').textContent=command(k,'you')};
+for(const b of acts)b.onclick=()=>build(sel,b.dataset.k);
+$('up').onclick=()=>upgrade(sel);$('sell').onclick=()=>sell(sel);
+$('start').onclick=()=>{
+  if(paused)paused=false;
+  else{if(S.phase==='over'){S=fresh();shots=[];fx=[];sel=3}else S.foes=[];
+    cool.clear();$('feed').replaceChildren();S.phase='play';feed('Herald',': Your chat would like the relic. Decline politely.','herald')}
+  beep(300,.1);cover()};
+$('pause').onclick=togglePause;
+$('speed').onclick=()=>{speed=speed===1?2:1;$('speed').textContent=speed+'x'};
+$('mute').onclick=()=>{mute=!mute;$('mute').textContent=mute?'Sound off':'Sound on'};
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if('123'.includes(k))build(sel,acts[+k-1].dataset.k);else if(k==='u')upgrade(sel);else if(k==='s')sell(sel);else if(k==='p')togglePause()});
+
+// ---------- Twitch chat (anonymous, read only) ----------
+let ws,retry;
+function connect(ch){
+  clearTimeout(retry);if(ws){ws.onclose=ws.onerror=null;ws.close();ws=null}
+  live=false;
+  ch=ch.trim().toLowerCase().replace(/^#|^@/,'');
+  if(!ch){$('link').textContent='Simulated chat is playing.';return}
+  if(!/^\w{2,25}$/.test(ch)){$('link').textContent='Use the channel name only: letters, digits and underscores.';return}
+  let joined=false;$('link').textContent=`Connecting to ${ch}…`;
+  const fail=()=>{live=false;
+    $('link').textContent=joined?'Lost Twitch chat. Reconnecting, simulated chat fills in.':'Twitch is not reachable from here. Open the downloaded HTML file in your browser or OBS to use live chat.';
+    if(joined)retry=setTimeout(()=>connect(ch),5000)};
+  try{ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443')}catch{return fail()}
+  ws.onopen=()=>{ws.send('CAP REQ :twitch.tv/tags');ws.send('NICK justinfan'+(10000+Math.random()*80000|0));ws.send('JOIN #'+ch)};
+  ws.onclose=fail;
+  ws.onmessage=ev=>{for(const line of String(ev.data).split('\r\n')){
+    if(line.startsWith('PING'))ws.send(line.replace('PING','PONG'));
+    else if(/^(@\S+ )?:\S+ 366 /.test(line)){joined=live=true;$('link').textContent=`Live: ${ch}'s chat controls the enemy.`}
+    else{const m=line.match(/^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #\w+ :\s*!(rush|tank|swarm)\b/i);
+      if(m)command(m[3].toLowerCase(),(m[1]?.match(/(?:^|;)display-name=([^;]+)/)?.[1]||m[2]).slice(0,25))}}};
+}
+$('tw').onsubmit=e=>{e.preventDefault();connect($('channel').value)};
+
+// ---------- Drawing ----------
+const cv=$('c'),g=cv.getContext('2d'),bg=document.createElement('canvas');let sc=1;
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const poly=(x,c,...p)=>{x.fillStyle=c;x.beginPath();for(let i=0;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.closePath();x.fill()};
+const oval=(x,c,a,b,rx,ry)=>{x.fillStyle=c;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill()};
+function scenery(){
+  bg.width=cv.width;bg.height=cv.height;const x=bg.getContext('2d');x.scale(sc,sc);
+  let q=7;const rnd=()=>(q=q*16807%2147483647)/2147483647;
+  if(!OBS){const s=x.createLinearGradient(0,0,W,H);s.addColorStop(0,'#2a6f63');s.addColorStop(1,'#1b4f58');x.fillStyle=s;x.fillRect(0,0,W,H);
+  for(let i=0;i<26;i++)oval(x,i%2?'#ffffff09':'#04202612',rnd()*W,rnd()*H,50+rnd()*90,18+rnd()*32);}
+  const road=(w,c,dy)=>{x.strokeStyle=c;x.lineWidth=w;x.lineJoin=x.lineCap='round';x.beginPath();PATH.forEach(([a,b])=>x.lineTo(a,b+dy));x.stroke()};
+  road(58,'#0f3a40',7);road(54,'#8d6f73',2);road(46,'#d8b99e',0);
+  for(let i=0;i<120;i++){const [a,b]=at(rnd()*LEN);oval(x,rnd()<.5?'#c09c86':'#ecd3b8',a+rnd()*32-16,b+rnd()*32-16,3+rnd()*4,2+rnd()*2)}
+  const clear=(a,b)=>{for(let d=0;d<LEN;d+=20){const p=at(d);if(Math.hypot(p[0]-a,p[1]-b)<56)return false}return PADS.every(p=>Math.hypot(p[0]-a,p[1]-b)>56)};
+  const trees=[];for(let i=0;!OBS&&i<500&&trees.length<60;i++){const a=rnd()*W,b=rnd()*(H+30);if(clear(a,b)&&trees.every(t=>Math.hypot(t[0]-a,t[1]-b)>30))trees.push([a,b,.7+rnd()*.6])}
+  for(const[a,b,k]of trees.sort((m,n)=>m[1]-n[1])){x.save();x.translate(a,b);x.scale(k,k);
+    oval(x,'#0b2f3666',12,2,24,8);x.fillStyle='#4b3440';x.fillRect(-4,-14,8,16);
+    for(const[y,w]of[[-8,24],[-24,19],[-39,13]]){poly(x,'#123f45',-w,y,0,y-26,w,y);poly(x,'#2f7f70',-w,y,0,y-26,-w*.1,y)}x.restore()}
+  for(const[a,b]of PADS){oval(x,'#0f3a40',a,b+7,32,23);oval(x,'#6d7f86',a,b+2,31,22);oval(x,'#a9b6b4',a,b-1,29,20);oval(x,'#8b9b9d',a,b,21,14)}
+}
+function relic(T){
+  oval(g,'#0f3a40',892,170,34,15);poly(g,'#6d7f86',866,168,918,168,908,146,876,146);poly(g,'#a9b6b4',866,168,890,168,888,146,876,146);
+  const y=118+Math.sin(T*2)*3,k=S.hp/20,h=g.createRadialGradient(892,y,4,892,y,62);h.addColorStop(0,`rgba(127,240,255,${.25+k*.4})`);h.addColorStop(1,'#7ff0ff00');g.fillStyle=h;g.fillRect(825,y-65,135,130);
+  poly(g,'#36a9c9',892,y-36,914,y-6,892,y+26);poly(g,'#c8fbff',892,y-36,892,y+26,870,y-6);
+  if(k<.7){g.strokeStyle='#0d2b30';g.lineWidth=2.5;g.beginPath();g.moveTo(884,y-20);g.lineTo(895,y-8);g.lineTo(886,y+4);if(k<.35){g.lineTo(899,y+14);g.moveTo(895,y-8);g.lineTo(909,y-6)}g.stroke()}
+}
+function portal(T){for(let i=3;i--;){g.fillStyle=['#ffd0e0','#ff4f8b','#7a1c58'][i];g.beginPath();g.ellipse(4,118,8+i*9+Math.sin(T*3+i)*2,24+i*12,0,0,7);g.fill()}}
+function foe(e,T){
+  const f=FOES[e.k],b=Math.sin(T*(f.speed/8)+e.id),flash=e.hit>0,c=(v)=>flash?'#ffffff':e.slow&&v==='#5b2a6b'?'#3f6fa8':v;
+  g.save();g.translate(e.x,e.y);oval(g,'#0b2f3666',3,6,f.r,f.r*.4);g.scale(e.face,1);g.translate(0,-Math.abs(b)*3);
+  if(e.k==='rush'){g.rotate(.18);poly(g,c('#2c1638'),-8,4,-3,-12,1,-10,-2,5);poly(g,c('#2c1638'),4,4,0,-12,5,-12,9,3);
+    poly(g,c('#5b2a6b'),-13,-4,-4,-32,7,-30,9,-6);poly(g,c('#8b3f8f'),2,-6,3,-31,7,-30,9,-6);
+    poly(g,c('#5b2a6b'),-9,-28,-14,-40,-3,-46,9,-38,8,-28);poly(g,c('#e9c3b4'),0,-39,9,-37,7,-29,1,-30);poly(g,c('#e9c3b4'),-2,-37,-16,-43,-3,-31);
+    oval(g,'#ff2f76',6,-34,1.8,1.8);poly(g,c('#dfe9ea'),8,-18,34,-30+b*4,30,-24+b*4,10,-14);poly(g,'#ff4f8b',22,-23+b*3,34,-30+b*4,30,-24+b*4)}
+  else if(e.k==='tank'){g.fillStyle=c('#2c1638');g.fillRect(-15,-12,11,17);g.fillRect(5,-12,11,17);
+    g.fillStyle=c('#5b2a6b');g.beginPath();g.ellipse(0,-30,26,25,0,0,7);g.fill();g.fillStyle=c('#8b3f8f');g.beginPath();g.ellipse(8,-32,16,19,0,0,7);g.fill();
+    g.strokeStyle=c('#e7d6bd');g.lineWidth=5;g.lineCap='round';for(const s of[-1,1]){g.beginPath();g.moveTo(8+s*6,-54);g.lineTo(8+s*17,-68);g.lineTo(8+s*15,-80);g.moveTo(8+s*17,-68);g.lineTo(8+s*28,-74);g.stroke()}
+    oval(g,c('#e9c3b4'),9,-50,11,10);oval(g,'#ff2f76',12,-51,2.4,2.4);oval(g,'#ff2f76',5,-51,2.4,2.4);
+    g.strokeStyle='#ff4f8b';g.lineWidth=3;g.beginPath();g.moveTo(-14,-36);g.lineTo(-5,-28);g.lineTo(-10,-18);g.stroke();oval(g,c('#e9c3b4'),23,-20+b*3,8,9);oval(g,c('#e9c3b4'),-22,-20-b*3,8,9)}
+  else{poly(g,c('#ff4f8b'),-8,-2,-9,-14,0,-20,9,-14,7,-2,3,-6,0,0,-4,-6);poly(g,c('#ff9dbd'),-7,-13,-17,-22,-2,-18);poly(g,c('#ff9dbd'),7,-13,17,-22,2,-18);oval(g,'#2c1638',-1,-11,2,2.6);oval(g,'#2c1638',5,-11,2,2.6)}
+  g.restore();
+}
+function labels(){
+  // Labels keep at least 12 CSS pixels so names survive small players and 480p clips.
+  const px=Math.max(15,12*(devicePixelRatio||1)/sc);g.font=`700 ${px}px "Barlow Semi Condensed","Arial Narrow",sans-serif`;g.textAlign='center';g.lineJoin='round';
+  const seen=new Set();
+  for(const e of S.foes){
+    if(e.d<0)continue;const f=FOES[e.k],top=e.y-(e.k==='tank'?84:e.k==='rush'?50:26),w=f.r*2;
+    if(e.hp<e.max){g.fillStyle='#0d2b30';g.fillRect(e.x-w/2-1,top-1,w+2,6);g.fillStyle='#ff4f8b';g.fillRect(e.x-w/2,top,w*e.hp/e.max,4)}
+    if(f.n>1){const k=e.who+Math.ceil(e.max);if(seen.has(k))continue;seen.add(k)}
+    const x=Math.min(W-4-g.measureText(e.who).width/2,Math.max(4+g.measureText(e.who).width/2,e.x));
+    g.lineWidth=4;g.strokeStyle='#0d2b30';g.strokeText(e.who,x,top-5);g.fillStyle='#fff';g.fillText(e.who,x,top-5)}
+}
+function tower(t,x,y,T){
+  oval(g,'#0b2f3666',x+7,y+5,26,13);
+  if(t.k==='bolt'){poly(g,'#4b3440',x-17,y+4,x-9,y-18,x+9,y-18,x+17,y+4);poly(g,'#7d5a58',x-17,y+4,x-9,y-18,x-1,y-18,x-3,y+4);
+    g.save();g.translate(x,y-22);g.rotate(t.a);g.strokeStyle='#e7d6bd';g.lineWidth=5;g.lineCap='round';g.beginPath();g.arc(-6,0,20,-1.15,1.15);g.stroke();g.strokeStyle='#7ff0ff';g.lineWidth=2;g.beginPath();g.moveTo(2,-18);g.lineTo(-8,0);g.lineTo(2,18);g.stroke();g.fillStyle='#7d5a58';g.fillRect(-14,-4,32,8);poly(g,'#7ff0ff',14,-6,28,0,14,6);g.restore()}
+  else if(t.k==='cannon'){oval(g,'#5d3b2c',x,y-2,23,15);oval(g,'#a3663a',x-2,y-7,20,14);
+    g.save();g.translate(x,y-15);g.rotate(t.a);g.fillStyle='#8a5230';g.fillRect(-9,-11,34,22);g.fillStyle='#e0a05a';g.fillRect(-9,-11,34,8);g.fillStyle='#5d3b2c';g.fillRect(22,-13,8,26);g.restore();oval(g,'#ffd56b',x,y-15,6,6)}
+  else{poly(g,'#6d7f86',x-19,y+4,x-13,y-9,x+13,y-9,x+19,y+4);poly(g,'#a9b6b4',x-19,y+4,x-13,y-9,x,y-9,x-2,y+4);const f=y-34+Math.sin(T*2.4+x)*3;
+    poly(g,'#6d4ad8',x,f-24,x+13,f-3,x,f+18);poly(g,'#cfc0ff',x,f-24,x,f+18,x-13,f-3);for(const s of[-1,1])poly(g,'#a78dff',x+s*20,f-6,x+s*24,f+2,x+s*20,f+10,x+s*16,f+2)}
+  for(let i=0;i<t.l;i++)oval(g,'#ffd56b',x+(i-(t.l-1)/2)*10,y+16,3.6,3.6);
+}
+function draw(T){
+  g.setTransform(sc,0,0,sc,0,0);g.clearRect(0,0,W,H);g.drawImage(bg,0,0,W,H);
+  if(shake&&!calm.matches)g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  portal(T);
+  const [px,py]=PADS[sel],t=S.tw[sel];
+  if(t){g.fillStyle='#7ff0ff1c';g.strokeStyle='#7ff0ff';g.lineWidth=2;g.beginPath();g.arc(px,py,stat(t).range,0,7);g.fill();g.stroke()}
+  g.strokeStyle='#7ff0ff';g.lineWidth=4;g.beginPath();g.ellipse(px,py,34,24,0,0,7);g.stroke();
+  PADS.forEach(([x,y],i)=>{if(!S.tw[i]){g.fillStyle=i===sel?'#0d6f80':'#4c6267';g.fillRect(x-9,y-3,18,5);g.fillRect(x-2.5,y-9,5,17)}});
+  relic(T);
+  [...S.foes.filter(e=>e.d>=0).map(e=>[e.y,()=>foe(e,T)]),...S.tw.flatMap((t,i)=>t?[[PADS[i][1],()=>tower(t,...PADS[i],T)]]:[])].sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]());
+  for(const s of shots)oval(g,s.splash?'#ffd56b':'#c8fbff',s.x,s.y,s.splash?7:4.5,s.splash?7:4.5);
+  for(const f of fx){g.globalAlpha=Math.min(1,f.t/f.m*1.4);
+    if(f.ring){g.strokeStyle=f.hot?'#ffd56b':'#cfc0ff';g.lineWidth=5;g.beginPath();g.arc(f.x,f.y,f.ring*(1-f.t/f.m*.7),0,7);g.stroke()}
+    else if(f.text){g.font=`700 ${f.size}px "Barlow Semi Condensed",sans-serif`;g.textAlign='center';g.lineWidth=4;g.strokeStyle='#0d2b30';g.strokeText(f.text,f.x,f.y);g.fillStyle=f.c;g.fillText(f.text,f.x,f.y)}
+    else oval(g,f.c,f.x,f.y,4,4)}
+  g.globalAlpha=1;labels();
+}
+function size(){const w=$('board').clientWidth;if(!w)return;sc=w*(devicePixelRatio||1)/W;cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);scenery()}
+const ro=new ResizeObserver(size);ro.observe($('board'));
+
+let last=0,acc=0;
+function frame(ms){
+  const dt=Math.min(.1,(ms-last)/1000);last=ms;
+  if(S.phase==='play'&&!paused){acc+=dt*speed;while(acc>=1/60&&S.phase==='play'){step(1/60);acc-=1/60}}
+  if(!paused)decay(dt);hud();draw(ms/1000);requestAnimationFrame(frame);
+}
+function boot(d){
+  if(d?.S?.tw.every(t=>!t||TOWERS[t.k])){S={...fresh(),...d.S};sel=d.sel;if(S.phase==='play')paused=true}
+  else{S.tw[3]={k:'bolt',l:1,cd:0,a:.6,spent:0};sel=4;[['rush',330],['swarm',590],['tank',140]].forEach(([k,p],i)=>{const n=S.foes.length;spawn(k,NAMES[i]);S.foes.slice(n).forEach(e=>{e.d+=p;[e.x,e.y,e.face]=at(e.d)})})}
+  const ch=d?.ch||new URLSearchParams(location.search).get('channel');if(ch){$('channel').value=ch;connect(ch)}
+  size();cover();requestAnimationFrame(frame);
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S,sel,ch:$('channel').value}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+// Hook for the automated balance test.
+window.td={step,build,upgrade,command,upCost,PADS,TOWERS,get S(){return S},set muted(v){mute=v}};
+}
+</script></body></html>
