@@ -22,3 +22,7 @@ node tests/run-length.js '[[1.18,0.95,700,8]]'
 ```
 
 `check.js` plays bots against several chat styles, then checks the live chat path against a fake server. `run-length.js` prints the length in minutes of ten runs for each `[UP, DOWN, PUSH, FLARE]` setting. The target is 20 to 40 minutes.
+
+## License
+
+[MIT](LICENSE)
