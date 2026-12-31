@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hold the relic</title>
-<meta name="claude:search" content="A Twitch-style tower defense game where chat is the enemy. The player builds three kinds of towers along one forest path while chatters spend shared energy on !rush, !tank and !swarm to send monsters carrying their usernames. Dusk teal forest board with a side panel for chat commands, a feed and a saboteur leaderboard. Also known as chat versus streamer, a TD.">
+<meta name="claude:search" content="A Twitch-style tower defense game where chat is the enemy. The player builds three kinds of towers along one forest path while chatters spend shared energy on !rush, !tank and !swarm to send monsters carrying their usernames. The player also fires a beam, bans chatters and overloads towers, with special events every third wave. Dusk teal forest board with a side panel for chat commands, a feed and a saboteur leaderboard. Also known as chat versus streamer, a TD.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Barlow+Semi+Condensed:wght@500;700&display=swap">
 <style>
 :root{color-scheme:dark;--deep:#0d2b30;--panel:#143b40;--line:#2b6165;--ink:#fff4e0;--soft:#b9d5cf;--relic:#7ff0ff;--portal:#ff4f8b}
@@ -11,7 +11,7 @@ html,body{height:100%}
 body{margin:0;background:var(--deep);color:var(--ink);font:500 17px/1.35 "Barlow Semi Condensed","Arial Narrow",sans-serif;overflow-x:clip}
 #app{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) 310px}
 main{padding:12px 16px;display:flex;flex-direction:column;align-items:center;gap:10px}
-main>*{width:min(100%,calc((100vh - 172px)*1.714));min-width:min(100%,520px)}
+main>*{width:min(100%,calc((100vh - 236px)*1.714));min-width:min(100%,520px)}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px}
 h1{font:600 34px/1 "Grenze Gotisch",Georgia,serif;margin:0 auto 0 0}
 .stat{color:var(--soft);white-space:nowrap}.stat b{color:var(--ink);font-size:25px;font-variant-numeric:tabular-nums;margin-left:4px}
@@ -25,7 +25,12 @@ button{font:inherit;color:inherit}
 .act b,.cmd b{font-size:18px}.act span{color:var(--soft);font-size:15px;grid-column:1/-1}.act i{font-style:normal;font-weight:700;color:#ffd56b}
 .act:hover:not(:disabled),.tool:hover,.cmd:hover{background:#1d5055}
 .act:disabled{opacity:.5;cursor:default}
-#bar{display:flex;flex-wrap:wrap;gap:8px;min-height:58px}
+#bar,#powers{display:flex;flex-wrap:wrap;gap:8px;min-height:58px}
+#powers .act{background:#0c5563;user-select:none;-webkit-user-select:none;touch-action:none}#powers .act:hover:not(:disabled){background:#11697a}#powers .act.on,#powers .act.on:hover{background:var(--relic);color:#08272c}#powers .act.on :is(span,i){color:#08272c}
+#relic{left:92.9%;top:21%;width:max(8%,48px);touch-action:none;cursor:grab}
+#event{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);margin:0;padding:4px 14px;border-radius:8px;background:#ffd56b;color:#2a1c00;font-weight:700;text-align:center;max-width:74%;pointer-events:none}
+.arm,.arm canvas{cursor:crosshair}.arm .pad{pointer-events:none}
+[data-who]{cursor:pointer}
 [hidden]{display:none!important}
 .tool{text-align:center;min-width:58px}
 #cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:12px;background:#0a2327c4}
@@ -50,11 +55,11 @@ form{display:flex;gap:6px;flex-wrap:wrap}form label{flex-basis:100%;color:var(--
 #join{background:#8e5cff;color:#fff;font-weight:700}
 #link{margin:0;font-size:15px;color:var(--soft)}
 .obs{color-scheme:normal;--z:1}.obs body,.obs #board{background:none}
-.obs #app{zoom:var(--z)}.obs main>*{width:min(100%,calc((100vh/var(--z) - 192px)*1.714))}
+.obs #app{zoom:var(--z)}.obs main>*{width:min(100%,calc((100vh/var(--z) - 256px)*1.714))}
 .obs header,.obs aside{background:#0a2327e0}.obs header{padding:6px 12px;border-radius:10px}.obs aside{max-height:calc(100vh/var(--z));height:calc(100vh/var(--z))}.obs #tw{display:none}
 @media(min-width:1600px){.obs{--z:1.4}}
 @media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}main>*{width:100%;min-width:0}aside{position:static;max-height:none}#feed{max-height:200px}}
-@media(max-width:560px){header{gap:2px 12px}h1{flex-basis:100%;font-size:32px}.stat{margin-right:auto}.stat b{font-size:21px}.act{flex-basis:100%}#cover p{font-size:15px;line-height:1.25}}
+@media(max-width:560px){header{gap:2px 12px}h1{flex-basis:100%;font-size:32px}.stat{margin-right:auto}.stat b{font-size:21px}#bar .act{flex-basis:100%}#powers .act{flex-basis:140px}#event{font-size:14px;bottom:4px}#cover p{font-size:15px;line-height:1.25}}
 </style></head><body>
 <div id="app">
 <main>
@@ -63,10 +68,12 @@ form{display:flex;gap:6px;flex-wrap:wrap}form label{flex-basis:100%;color:var(--
   <span><button class="tool" id="pause">Pause</button> <button class="tool" id="speed" aria-label="Game speed">1x</button> <button class="tool" id="mute">Sound on</button></span>
  </header>
  <div id="board"><canvas id="c" aria-label="Game board"></canvas>
+  <button class="pad" id="relic" aria-label="Hold the relic to fire its beam"></button><p id="event" role="status" hidden></p>
   <div id="cover"><h2 id="ct"></h2><p id="cp"></p><button id="start"></button></div></div>
+ <div id="powers"><button class="act" id="beam"></button><button class="act" id="ban"></button></div>
  <div id="bar">
   <button class="act" data-k="bolt"></button><button class="act" data-k="cannon"></button><button class="act" data-k="frost"></button>
-  <button class="act" id="up"></button><button class="act" id="sell"></button></div>
+  <button class="act" id="up"></button><button class="act" id="sell"></button><button class="act" id="boom"></button></div>
 </main>
 <aside>
  <h2>Chat is the enemy</h2>
@@ -94,6 +101,8 @@ const FOES={
  tank:{name:'Brute',text:'tough, hits for 4',cost:30,hp:210,speed:40,gold:15,hurt:4,r:24,n:1},
  swarm:{name:'Imps',text:'pack of five',cost:20,hp:25,speed:70,gold:2,hurt:1,r:9,n:5}};
 const MEND=3, UP=1.18, DOWN=.95, FLARE=8, PUSH=700;
+// Powers and events. Times are in seconds. Beam and Overload take a share of maximum health, so they stay useful on every wave.
+const BEAM={cool:180,hold:6,share:.45,width:26}, BAN={cool:120,out:30}, BOOM={range:190,share:.2,dead:45}, EVERY=3, RELIC=[892,118];
 // Heat keeps the fight close: it climbs each wave the relic is untouched and drops with every point of damage.
 // The base growth never eases, so chat always wins in the end.
 const hpMul=w=>1.07**(w-1)*S.heat, regen=w=>5+.5*w;
@@ -108,55 +117,115 @@ const LEN=segs.reduce((s,g)=>s+g.l,0);
 const at=d=>{for(const s of segs){if(d<=s.l){const k=d/s.l;return[s.a[0]+(s.b[0]-s.a[0])*k,s.a[1]+(s.b[1]-s.a[1])*k,s.b[0]<s.a[0]?-1:1]}d-=s.l}return[885,150,1]};
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 
-const fresh=()=>({phase:'ready',t:0,wave:1,hp:20,heat:1,hurtWave:0,flare:0,gold:150,energy:30,full:0,sim:1,id:0,kills:0,foes:[],tw:PADS.map(()=>null),dmg:{}});
-let S=fresh(), sel=3, paused=false, speed=1, mute=false, shots=[], fx=[], shake=0, cool=new Map(), live=false;
+const fresh=()=>({phase:'ready',t:0,wave:1,hp:20,heat:1,hurtWave:0,flare:0,gold:150,energy:30,full:0,sim:1,id:0,kills:0,foes:[],tw:PADS.map(()=>null),dmg:{},beamAt:0,banAt:0,dead:PADS.map(()=>0),seen:{},banned:{},event:null,allies:[]});
+// Chatters choose their own names, so a lookup must ignore built-ins such as 'constructor'.
+const own=(o,k)=>Object.hasOwn(o,k)?o[k]:0;
+let S=fresh(), sel=3, paused=false, speed=1, mute=false, shots=[], fx=[], shake=0, cool=new Map(), live=false, beam=null, arm=false;
 
 // ---------- Rules ----------
-function spawn(k,who){
-  const f=FOES[k], hp=f.hp*hpMul(S.wave);
-  for(let i=0;i<f.n;i++){const e={id:++S.id,k,who,hp,max:hp,d:-i*20,slow:0,hit:0,x:0,y:0,face:1};[e.x,e.y,e.face]=at(e.d);S.foes.push(e)}
+function spawn(k,who,boss){
+  const f=FOES[k], bounty=S.event?.k==='bounty'&&S.event.who===who, hp=f.hp*hpMul(S.wave)*(boss?3:1)*(bounty?2:1), gold=(boss?40:f.gold)*(bounty?3:1);
+  for(let i=0;i<f.n;i++){const e={id:++S.id,k,who,hp,max:hp,gold,boss,bounty,d:-i*20,slow:0,hit:0,x:0,y:0,face:1};[e.x,e.y,e.face]=at(e.d);S.foes.push(e)}
+}
+// A traitor's monsters walk the path backwards and brawl with whatever they meet.
+function defect(k,who){
+  const f=FOES[k], hp=f.hp*hpMul(S.wave)*1.5;
+  for(let i=0;i<f.n;i++)S.allies.push({id:++S.id,k,who,hp,max:hp,d:LEN+i*20,slow:0,hit:0,x:885,y:150,face:-1});
+  if(!S.event.out){S.event.out=true;shake=6;float(480,250,`${who} is the traitor!`,'#7ff0ff',34)}
+  feed(who,` betrayed chat with ${f.n>1?'':'a '}${f.name}`,'herald');
 }
 // Returns '' when the command worked, otherwise the reason it did not.
 function command(k,who){
   const f=FOES[k];
   if(S.phase!=='play'||paused)return'The fight is not running.';
+  const out=own(S.banned,who)-S.t;
+  if(out>0)return`Banhammered, ${Math.ceil(out)}s left.`;
   const wait=(cool.get(who)||0)-S.t;
   if(wait>0)return`Cooling down, ${Math.ceil(wait)}s left.`;
   if(S.energy<f.cost)return`${f.name} needs ${f.cost} energy.`;
-  S.energy-=f.cost;cool.set(who,S.t+COOL);spawn(k,who);
+  S.energy-=f.cost;cool.set(who,S.t+COOL);S.seen[who]=S.t;
+  if(S.event?.k==='traitor'&&S.event.who===who){defect(k,who);return''}
+  spawn(k,who);
   feed(who,` sent ${f.n>1?'':/^[AEIOU]/.test(f.name)?'an ':'a '}${f.name}`);return'';
 }
 function hurt(e,n,slow){
   if(e.hp<=0)return;
-  e.hp-=n;e.hit=.1;if(slow)e.slow=1.5;
-  if(e.hp<=0){const f=FOES[e.k];S.gold+=f.gold;S.kills++;burst(e.x,e.y,e.k==='tank'?16:7,'#ff4f8b');float(e.x,e.y-20,'+'+f.gold,'#ffd56b');
+  e.hp-=n;e.hit||=.1;if(slow)e.slow=1.5;
+  if(e.hp<=0){const gold=e.gold??FOES[e.k].gold;S.gold+=gold;S.kills++;burst(e.x,e.y,e.k==='tank'?16:7,'#ff4f8b');float(e.x,e.y-20,'+'+gold,'#ffd56b');
     if(e.k==='tank'){shake=Math.max(shake,4);if(Math.random()<.4)herald('brute')}beep(e.k==='tank'?90:190,.09)}
 }
 const stat=t=>{const b=TOWERS[t.k];return{...b,dmg:b.dmg*1.55**(t.l-1),range:b.range+(t.l-1)*9}};
 const upCost=t=>Math.round(TOWERS[t.k].cost*(.6+.65*t.l)/5)*5, sellGold=t=>Math.round(t.spent*.7);
-function build(i,k){const b=TOWERS[k];if(S.tw[i]||S.gold<b.cost||S.phase==='over')return false;S.gold-=b.cost;S.tw[i]={k,l:1,cd:0,a:0,spent:b.cost};beep(420,.08);return true}
+function build(i,k){const b=TOWERS[k];if(S.tw[i]||S.dead[i]>S.t||S.gold<b.cost||S.phase==='over')return false;S.gold-=b.cost;S.tw[i]={k,l:1,cd:0,a:0,spent:b.cost};beep(420,.08);return true}
 function upgrade(i){const t=S.tw[i];if(!t||t.l>=MAXL||S.gold<upCost(t)||S.phase==='over')return false;const c=upCost(t);S.gold-=c;t.spent+=c;t.l++;burst(...PADS[i],10,'#7ff0ff');beep(620,.1);return true}
 function sell(i){const t=S.tw[i];if(!t||S.phase==='over')return false;S.gold+=sellGold(t);S.tw[i]=null;beep(240,.08);return true}
 
+// ---------- Powers ----------
+const lead=()=>S.foes.reduce((a,e)=>e.hp>0&&e.d>0&&(!a||e.d>a.d)?e:a,null);
+function beamOn(){if(S.phase!=='play'||paused||beam||S.t<S.beamAt)return false;beam={used:0,aim:null,to:[620,300]};return true}
+function beamOff(){if(!beam)return;S.beamAt=S.t+BEAM.cool*beam.used/BEAM.hold;beam=null}
+function fire(dt){
+  const e=lead(),to=beam.aim||(e&&[e.x,e.y-14]);if(to)beam.to=to;
+  const [x,y]=RELIC,a=Math.atan2(beam.to[1]-y,beam.to[0]-x),c=Math.cos(a),n=Math.sin(a);
+  for(const o of S.foes){const dx=o.x-x,dy=o.y-14-y;if(o.d>0&&dx*c+dy*n>0&&Math.abs(dx*n-dy*c)<BEAM.width+FOES[o.k].r/2)hurt(o,o.max*BEAM.share*dt)}
+  shake=Math.max(shake,3);if((beam.used*8|0)!==((beam.used+dt)*8|0))beep(520,.12);
+  if((beam.used+=dt)>=BEAM.hold)beamOff();
+}
+const bannable=who=>S.foes.some(e=>e.who===who&&who!=='The Portal')||own(S.seen,who)>0;
+function ban(who){
+  if(S.phase!=='play'||paused||S.t<S.banAt||!bannable(who)||own(S.banned,who))return false;
+  for(const e of S.foes)if(e.who===who)burst(e.x,e.y-14,8,'#ffd56b');
+  S.foes=S.foes.filter(e=>e.who!==who);S.banned[who]=S.t+BAN.out;S.banAt=S.t+BAN.cool;arm=false;
+  shake=10;float(480,250,`${who} got the Banhammer`,'#ffd56b',34);feed(who,` is out for ${BAN.out} seconds`,'leak');beep(110,.4);return true;
+}
+// Pressing Banhammer twice picks whoever has the most health on the board.
+function worst(){const h=new Map();for(const e of S.foes)if(e.who!=='The Portal')h.set(e.who,(h.get(e.who)||0)+e.hp);return[...h].sort((a,b)=>b[1]-a[1])[0]?.[0]}
+function banKey(){if(S.phase!=='play'||paused||S.t<S.banAt)return;if(arm){const w=worst();if(w)ban(w);else arm=false}else arm=true}
+function boom(i){
+  const t=S.tw[i];if(!t||S.phase!=='play'||paused)return false;
+  const p={x:PADS[i][0],y:PADS[i][1]};S.tw[i]=null;S.dead[i]=S.t+BOOM.dead;
+  for(const e of S.foes)if(e.d>0&&dist(e,p)<=BOOM.range)hurt(e,e.max*BOOM.share*t.l+.01);
+  fx.push({ring:BOOM.range,hot:1,x:p.x,y:p.y,t:.6,m:.6});burst(p.x,p.y,40,'#ffd56b');shake=16;beep(50,.6);return true;
+}
+
+// ---------- Events ----------
+function startEvent(){
+  const active=Object.keys(S.seen).filter(w=>S.t-S.seen[w]<60&&!own(S.banned,w)),who=ranks()[0]?.[0]||pick(active);
+  const k=pick(['traitor','bounty','blackout'].filter(k=>k!==S.last&&(k==='blackout'||(k==='traitor'?active.length:who))))||'blackout';
+  S.last=k;S.event={k,who:k==='traitor'?pick(active):k==='bounty'?who:null};
+  feed('Herald',': '+{traitor:'One of your chatters has changed sides. They do not know it yet.',bounty:`Double health, triple gold. ${who} should be flattered.`,blackout:'I can still read their names. That will have to do.'}[k],'herald');beep(150,.5);
+}
+const eventText=e=>e.k==='blackout'?'Blackout: follow the names':e.k==='bounty'?`Bounty on ${e.who}: tougher, triple gold`:e.out?`${e.who} fights for you`:'Traitor: one chatter will fight for you';
+
 function step(dt){
   S.t+=dt;
-  if(S.t>=S.wave*WAVE){if(S.hurtWave!==S.wave){S.heat*=UP;S.hp=Math.min(20,S.hp+MEND)}S.wave++;S.gold+=20+5*S.wave;float(480,60,`Wave ${S.wave}`,'#fff4e0',34);if(S.wave%2)herald('wave')}
+  if(S.t>=S.wave*WAVE){if(S.hurtWave!==S.wave){S.heat*=UP;S.hp=Math.min(20,S.hp+MEND)}S.wave++;S.gold+=20+5*S.wave;float(480,60,`Wave ${S.wave}`,'#fff4e0',34);S.event=null;if(S.wave%EVERY===0)startEvent();else if(S.wave%2)herald('wave')}
   S.energy=Math.min(MAXE,S.energy+regen(S.wave)*dt);
   // Simulated chatters, until a real channel is connected.
   if(!live&&(S.sim-=dt)<=0){S.sim=.6+Math.random()*2.2;const k=pick(['rush','rush','swarm','tank']);command(k,pick(NAMES))}
   // A quiet chat never stalls the run: unspent energy goes to the portal.
   S.full=S.energy>=MAXE?S.full+dt:0;
   if(S.full>3){S.full=0;const k=pick(Object.keys(FOES));S.energy-=FOES[k].cost;spawn(k,'The Portal');feed('The Portal',' grew tired of waiting')}
+  for(const w of Object.keys(S.banned))if(S.t>=S.banned[w]){delete S.banned[w];spawn('tank',w,true);feed(w,' is back, and furious','leak');float(480,250,`${w} is back, and furious`,'#ff9dbd',30)}
+  for(const a of S.allies){
+    a.hit=Math.max(0,a.hit-dt);
+    const e=S.foes.find(e=>e.hp>0&&e.d>0&&Math.abs(e.d-a.d)<26);
+    if(e){const n=70*hpMul(S.wave)*dt;e.held=true;a.hp-=n;a.hit||=.1;hurt(e,n)}else a.d-=FOES[a.k].speed*dt;
+    [a.x,a.y,a.face]=at(a.d);a.face*=-1;
+  }
+  S.allies=S.allies.filter(a=>a.hp>0&&a.d>0);
   for(const e of S.foes){
     e.slow=Math.max(0,e.slow-dt);e.hit=Math.max(0,e.hit-dt);
-    e.d+=FOES[e.k].speed*(e.slow?.5:1)*dt;[e.x,e.y,e.face]=at(e.d);
+    if(e.held)e.held=false;else e.d+=FOES[e.k].speed*(e.slow?.5:1)*dt;
+    [e.x,e.y,e.face]=at(e.d);
     if(e.d>=LEN&&e.hp>0){const h=Math.min(S.hp,FOES[e.k].hurt),before=S.hp;e.hp=0;S.hp-=h;S.hurtWave=S.wave;S.heat=Math.max(1,S.heat*DOWN**h);
       // A struck relic flares and throws the column back, so one breach is a scare and not an instant loss.
       if(S.t>=S.flare){S.flare=S.t+FLARE;for(const o of S.foes)if(o.hp>0&&o.d>0)o.d=Math.max(0,o.d-PUSH);fx.push({ring:420,x:892,y:118,t:.7,m:.7})}
-      if(h){if(e.who!=='The Portal')S.dmg[e.who]=(S.dmg[e.who]||0)+h;feed(e.who,` hit the relic for ${h}`,'leak');shake=12;burst(885,150,14,'#7ff0ff');beep(60,.25);
+      if(h){if(e.who!=='The Portal')S.dmg[e.who]=own(S.dmg,e.who)+h;feed(e.who,` hit the relic for ${h}`,'leak');shake=12;burst(885,150,14,'#7ff0ff');beep(60,.25);
         if(before>6&&S.hp<=6)herald('low');else if(Math.random()<.2)herald('leak')}}
   }
-  S.tw.forEach((t,i)=>{
+  // Holding the relic silences every tower.
+  if(beam)fire(dt);else S.tw.forEach((t,i)=>{
     if(!t)return;t.cd-=dt;if(t.cd>0)return;
     const b=stat(t),p={x:PADS[i][0],y:PADS[i][1]},near=S.foes.filter(e=>e.hp>0&&e.d>0&&dist(e,p)<=b.range);
     if(!near.length)return;t.cd=b.rate;
@@ -181,35 +250,40 @@ function float(x,y,text,c,size=17){fx.push({x,y,vx:0,vy:-26,text,c,size,t:1.1,m:
 
 // ---------- Panel ----------
 function feed(who,text,cls=''){
-  const d=document.createElement('div'),b=document.createElement('b');d.className=cls;b.textContent=who;d.append(b,text);
+  const d=document.createElement('div'),b=document.createElement('b');d.className=cls;b.textContent=b.dataset.who=who;d.append(b,text);
   $('feed').prepend(d);while($('feed').childElementCount>40)$('feed').lastChild.remove();
 }
 const herald=k=>{feed('Herald',': '+pick(HERALD[k]),'herald')};
 const set=(el,t)=>{if(el.textContent!==t)el.textContent=t};
 const acts=[...document.querySelectorAll('[data-k]')];
 const card=(el,n,c,t,off)=>{const h=`<b>${n}</b><i>${c}</i><span>${t}</span>`;if(el._h!==h)el.innerHTML=el._h=h;el.disabled=off};
+const clock=x=>{x=Math.ceil(x);return`${x/60|0}:${String(x%60).padStart(2,'0')}`};
 const ranks=()=>Object.entries(S.dmg).sort((a,b)=>b[1]-a[1]);
 let topKey='';
 function hud(){
   set($('hp'),`${S.hp}/20`);set($('gold'),`${S.gold}`);set($('wave'),`${S.wave}`);
   set($('en'),`${Math.floor(S.energy)} chat energy`);$('fill').style.transform=`scaleX(${S.energy/MAXE})`;
   const t=S.tw[sel],end=S.phase==='over';
-  acts.forEach((b,i)=>{b.hidden=!!t;const k=TOWERS[b.dataset.k];card(b,k.name,k.cost,`${k.text} (${i+1})`,end||S.gold<k.cost)});
-  $('up').hidden=$('sell').hidden=!t;
-  if(t){const m=t.l>=MAXL;card($('up'),m?`${TOWERS[t.k].name} is maxed`:`Upgrade to level ${t.l+1}`,m?'':upCost(t),m?'Nothing left to teach it':'More damage and range (U)',end||m||S.gold<upCost(t));card($('sell'),'Sell','+'+sellGold(t),`${TOWERS[t.k].name}, level ${t.l} (S)`,end)}
+  acts.forEach((b,i)=>{b.hidden=!!t;const k=TOWERS[b.dataset.k];const x=S.dead[sel]-S.t;card(b,k.name,k.cost,x>0?`Pad is scorched, ${Math.ceil(x)}s left`:`${k.text} (${i+1})`,end||x>0||S.gold<k.cost)});
+  $('up').hidden=$('sell').hidden=$('boom').hidden=!t;
+  if(t){const m=t.l>=MAXL;card($('up'),m?`${TOWERS[t.k].name} is maxed`:`Upgrade to level ${t.l+1}`,m?'':upCost(t),m?'Nothing left to teach it':'More damage and range (U)',end||m||S.gold<upCost(t));card($('sell'),'Sell','+'+sellGold(t),`${TOWERS[t.k].name}, level ${t.l} (S)`,end);card($('boom'),'Overload',`${Math.min(100,Math.round(BOOM.share*t.l*100))}%`,'Blow it up for area damage (O)',end||paused||S.phase!=='play')}
+  const off=S.phase!=='play'||paused,left=x=>x>S.t?clock(x-S.t):'Ready';
+  card($('beam'),beam?'Hold on':'Hold the relic',beam?`${(BEAM.hold-beam.used).toFixed(1)}s`:left(S.beamAt),beam?'Aim with the pointer. Towers are silent':'Press and hold, aim the beam (R)',!beam&&(off||S.t<S.beamAt));$('beam').classList.toggle('on',!!beam);
+  card($('ban'),arm?'Pick a chatter':'Banhammer',left(S.banAt),arm?'Click a name, or press again for the worst':'Remove one chatter for 30s (B)',off||S.t<S.banAt);$('ban').classList.toggle('on',arm);$('board').classList.toggle('arm',arm);
+  $('event').hidden=!S.event||S.phase!=='play';if(S.event)set($('event'),eventText(S.event));
   const r=ranks().slice(0,3),key=JSON.stringify(r);
-  if(key!==topKey||!$('top').firstChild){topKey=key;$('top').replaceChildren(...(r.length?r:[['Nobody has broken through yet']]).map(([n,v])=>{const l=document.createElement('li');l.textContent=v?`${n}, ${v}`:n;if(!v)l.style.listStyle='none';return l}))}
-  PADS.forEach((_,i)=>{const p=pads[i],q=S.tw[i],a=`Spot ${i+1}: ${q?`${TOWERS[q.k].name} level ${q.l}`:'empty'}`;if(p.ariaLabel!==a)p.ariaLabel=a});
+  if(key!==topKey||!$('top').firstChild){topKey=key;$('top').replaceChildren(...(r.length?r:[['Nobody has broken through yet']]).map(([n,v])=>{const l=document.createElement('li');l.textContent=v?`${n}, ${v}`:n;if(v)l.dataset.who=n;if(!v)l.style.listStyle='none';return l}))}
+  PADS.forEach((_,i)=>{const p=pads[i],q=S.tw[i],a=`Spot ${i+1}: ${q?`${TOWERS[q.k].name} level ${q.l}`:S.dead[i]>S.t?'scorched':'empty'}`;if(p.ariaLabel!==a)p.ariaLabel=a});
 }
 function cover(){
   $('cover').hidden=S.phase==='play'&&!paused;
-  if(S.phase==='ready'){set($('ct'),'Defend the relic from chat');set($('cp'),'Pick a stone pad, then build a tower below the board. Chatters send the monsters, and every kill pays you gold.');set($('start'),'Start the fight')}
+  if(S.phase==='ready'){set($('ct'),'Defend the relic from chat');set($('cp'),'Pick a stone pad, then build a tower below the board. Chatters send the monsters, and every kill pays you gold.\nIn trouble? Hold the relic, ban a chatter, or overload a tower.');set($('start'),'Start the fight')}
   else if(S.phase==='over'){const m=ranks()[0],best=+store('htr-best')||S.wave;set($('ct'),`Chat broke the relic on wave ${S.wave}`);set($('cp'),`${S.kills} monsters stopped. Best run: wave ${best}.${m?`\nTop saboteur: ${m[0]}, ${m[1]} damage.`:''}`);set($('start'),'Fight again')}
   else{set($('ct'),'Paused');set($('cp'),'Chat is waiting.');set($('start'),'Resume')}
   set($('pause'),paused?'Resume':'Pause');$('pause').disabled=S.phase!=='play';
 }
-function over(){S.phase='over';store('htr-best',Math.max(+store('htr-best')||0,S.wave));beep(45,.7);cover()}
-function togglePause(){if(S.phase==='play'){paused=!paused;cover()}}
+function over(){S.phase='over';beam=null;arm=false;store('htr-best',Math.max(+store('htr-best')||0,S.wave));beep(45,.7);cover()}
+function togglePause(){if(S.phase==='play'){beamOff();arm=false;paused=!paused;cover()}}
 
 let ac;
 function beep(f,len){
@@ -223,7 +297,22 @@ const pads=PADS.map(([x,y],i)=>{const b=document.createElement('button');b.class
 $('cmds').innerHTML=Object.entries(FOES).map(([k,f])=>`<button class="cmd" data-c="${k}"><b>!${k}</b><span>${f.name}, ${f.text}</span><b>${f.cost}</b></button>`).join('');
 $('cmds').onclick=e=>{const k=e.target.closest('[data-c]')?.dataset.c;if(k)$('note').textContent=command(k,'you')};
 for(const b of acts)b.onclick=()=>build(sel,b.dataset.k);
-$('up').onclick=()=>upgrade(sel);$('sell').onclick=()=>sell(sel);
+$('up').onclick=()=>upgrade(sel);$('sell').onclick=()=>sell(sel);$('boom').onclick=()=>boom(sel);$('ban').onclick=banKey;
+const world=e=>{const b=$('board').getBoundingClientRect();return[(e.clientX-b.left)/b.width*W,(e.clientY-b.top)/b.height*H]};
+for(const b of[$('beam'),$('relic')]){
+  b.onpointerdown=e=>{if(beamOn())b.setPointerCapture(e.pointerId)};
+  // Until the pointer leaves the relic the beam picks the lead monster by itself.
+  b.onpointermove=e=>{if(!beam)return;const p=world(e);if(p[1]<H&&Math.hypot(p[0]-RELIC[0],p[1]-RELIC[1])>45)beam.aim=p};
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=beamOff;b.oncontextmenu=e=>e.preventDefault();
+  b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)beamOn()}};b.onkeyup=beamOff;
+}
+addEventListener('blur',beamOff);
+let mouse=null;$('board').addEventListener('pointermove',e=>{mouse=world(e);if(beam)beam.aim=mouse});$('board').addEventListener('pointerleave',()=>{mouse=null});
+$('board').addEventListener('click',e=>{
+  if(!arm||e.target!==cv)return;const [x,y]=world(e);let best=null,m=48;
+  for(const f of S.foes){const n=Math.min(Math.hypot(f.x-x,f.y-18-y),Math.hypot(f.x-x,f.y-(f.k==='tank'?92:f.k==='rush'?58:34)-y));if(f.d>0&&f.who!=='The Portal'&&n<m){m=n;best=f}}
+  if(best)ban(best.who)});
+for(const i of['feed','top'])$(i).onclick=e=>{const w=e.target.closest('[data-who]')?.dataset.who;if(arm&&w)ban(w)};
 $('start').onclick=()=>{
   if(paused)paused=false;
   else{if(S.phase==='over'){S=fresh();shots=[];fx=[];sel=3}else S.foes=[];
@@ -235,7 +324,9 @@ $('mute').onclick=()=>{mute=!mute;$('mute').textContent=mute?'Sound off':'Sound 
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase();
-  if('123'.includes(k))build(sel,acts[+k-1].dataset.k);else if(k==='u')upgrade(sel);else if(k==='s')sell(sel);else if(k==='p')togglePause()});
+  if('123'.includes(k))build(sel,acts[+k-1].dataset.k);else if(k==='u')upgrade(sel);else if(k==='s')sell(sel);else if(k==='p')togglePause();else if(k==='o')boom(sel);else if(k==='b')banKey();else if(k==='escape')arm=false;
+  else if(k==='r'&&!e.repeat&&beamOn())beam.aim=mouse});
+addEventListener('keyup',e=>{if(e.key.toLowerCase()==='r')beamOff()});
 
 // ---------- Twitch chat (anonymous, read only) ----------
 let ws,retry;
@@ -287,9 +378,11 @@ function relic(T){
   if(k<.7){g.strokeStyle='#0d2b30';g.lineWidth=2.5;g.beginPath();g.moveTo(884,y-20);g.lineTo(895,y-8);g.lineTo(886,y+4);if(k<.35){g.lineTo(899,y+14);g.moveTo(895,y-8);g.lineTo(909,y-6)}g.stroke()}
 }
 function portal(T){for(let i=3;i--;){g.fillStyle=['#ffd0e0','#ff4f8b','#7a1c58'][i];g.beginPath();g.ellipse(4,118,8+i*9+Math.sin(T*3+i)*2,24+i*12,0,0,7);g.fill()}}
-function foe(e,T){
-  const f=FOES[e.k],b=Math.sin(T*(f.speed/8)+e.id),flash=e.hit>0,c=(v)=>flash?'#ffffff':e.slow&&v==='#5b2a6b'?'#3f6fa8':v;
-  g.save();g.translate(e.x,e.y);oval(g,'#0b2f3666',3,6,f.r,f.r*.4);g.scale(e.face,1);g.translate(0,-Math.abs(b)*3);
+// Recoloured copies of the monster palette: fighters on your side, and banned chatters who came back.
+const ALLY={'#2c1638':'#0b3d4a','#5b2a6b':'#13788c','#8b3f8f':'#3fc3d6','#ff4f8b':'#7ff0ff','#ff9dbd':'#c8fbff'},BOSS={'#2c1638':'#3d0a14','#5b2a6b':'#a01c36','#8b3f8f':'#dc3a4c'};
+function foe(e,T,ally){
+  const f=FOES[e.k],b=Math.sin(T*(f.speed/8)+e.id),flash=e.hit>.05,c=(v)=>flash?'#ffffff':ally?ALLY[v]||v:e.boss?BOSS[v]||v:e.slow&&v==='#5b2a6b'?'#3f6fa8':v;
+  g.save();g.translate(e.x,e.y);oval(g,'#0b2f3666',3,6,f.r,f.r*.4);g.scale(e.face*(e.boss?1.35:1),e.boss?1.35:1);g.translate(0,-Math.abs(b)*3);
   if(e.k==='rush'){g.rotate(.18);poly(g,c('#2c1638'),-8,4,-3,-12,1,-10,-2,5);poly(g,c('#2c1638'),4,4,0,-12,5,-12,9,3);
     poly(g,c('#5b2a6b'),-13,-4,-4,-32,7,-30,9,-6);poly(g,c('#8b3f8f'),2,-6,3,-31,7,-30,9,-6);
     poly(g,c('#5b2a6b'),-9,-28,-14,-40,-3,-46,9,-38,8,-28);poly(g,c('#e9c3b4'),0,-39,9,-37,7,-29,1,-30);poly(g,c('#e9c3b4'),-2,-37,-16,-43,-3,-31);
@@ -306,12 +399,13 @@ function labels(){
   // Labels keep at least 12 CSS pixels so names survive small players and 480p clips.
   const px=Math.max(15,12*(devicePixelRatio||1)/sc);g.font=`700 ${px}px "Barlow Semi Condensed","Arial Narrow",sans-serif`;g.textAlign='center';g.lineJoin='round';
   const seen=new Set();
-  for(const e of S.foes){
-    if(e.d<0)continue;const f=FOES[e.k],top=e.y-(e.k==='tank'?84:e.k==='rush'?50:26),w=f.r*2;
-    if(e.hp<e.max){g.fillStyle='#0d2b30';g.fillRect(e.x-w/2-1,top-1,w+2,6);g.fillStyle='#ff4f8b';g.fillRect(e.x-w/2,top,w*e.hp/e.max,4)}
+  const dark=S.event?.k==='blackout';
+  for(const e of[...S.foes,...S.allies]){
+    if(e.d<0)continue;const f=FOES[e.k],ally=!('boss'in e)&&S.allies.includes(e),top=e.y-(e.k==='tank'?e.boss?112:84:e.k==='rush'?50:26),w=f.r*2;
+    if(e.hp<e.max&&!dark){g.fillStyle='#0d2b30';g.fillRect(e.x-w/2-1,top-1,w+2,6);g.fillStyle=ally?'#7ff0ff':'#ff4f8b';g.fillRect(e.x-w/2,top,w*e.hp/e.max,4)}
     if(f.n>1){const k=e.who+Math.ceil(e.max);if(seen.has(k))continue;seen.add(k)}
     const x=Math.min(W-4-g.measureText(e.who).width/2,Math.max(4+g.measureText(e.who).width/2,e.x));
-    g.lineWidth=4;g.strokeStyle='#0d2b30';g.strokeText(e.who,x,top-5);g.fillStyle='#fff';g.fillText(e.who,x,top-5)}
+    g.lineWidth=4;g.strokeStyle='#0d2b30';g.strokeText(e.who,x,top-5);g.fillStyle=ally?'#7ff0ff':arm||e.bounty?'#ffd56b':e.boss?'#ff8f9c':'#fff';g.fillText(e.who,x,top-5)}
 }
 function tower(t,x,y,T){
   oval(g,'#0b2f3666',x+7,y+5,26,13);
@@ -330,9 +424,12 @@ function draw(T){
   const [px,py]=PADS[sel],t=S.tw[sel];
   if(t){g.fillStyle='#7ff0ff1c';g.strokeStyle='#7ff0ff';g.lineWidth=2;g.beginPath();g.arc(px,py,stat(t).range,0,7);g.fill();g.stroke()}
   g.strokeStyle='#7ff0ff';g.lineWidth=4;g.beginPath();g.ellipse(px,py,34,24,0,0,7);g.stroke();
-  PADS.forEach(([x,y],i)=>{if(!S.tw[i]){g.fillStyle=i===sel?'#0d6f80':'#4c6267';g.fillRect(x-9,y-3,18,5);g.fillRect(x-2.5,y-9,5,17)}});
+  PADS.forEach(([x,y],i)=>{if(S.dead[i]>S.t){oval(g,'#241a1c',x,y-1,27,18);oval(g,'#e0662f',x,y-1,9+Math.sin(T*5+i)*2,5)}
+    else if(!S.tw[i]){g.fillStyle=i===sel?'#0d6f80':'#4c6267';g.fillRect(x-9,y-3,18,5);g.fillRect(x-2.5,y-9,5,17)}});
   relic(T);
-  [...S.foes.filter(e=>e.d>=0).map(e=>[e.y,()=>foe(e,T)]),...S.tw.flatMap((t,i)=>t?[[PADS[i][1],()=>tower(t,...PADS[i],T)]]:[])].sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]());
+  const dark=S.event?.k==='blackout';if(dark){g.fillStyle='#04141bb8';g.fillRect(-20,-20,W+40,H+40)}
+  [...(dark?[]:S.foes).filter(e=>e.d>=0).map(e=>[e.y,()=>foe(e,T)]),...S.allies.map(e=>[e.y,()=>foe(e,T,true)]),...S.tw.flatMap((t,i)=>t?[[PADS[i][1],()=>tower(t,...PADS[i],T)]]:[])].sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]());
+  if(beam){const [x,y]=RELIC,a=Math.atan2(beam.to[1]-y,beam.to[0]-x);g.lineCap='round';for(const[w,c]of[[46,'#7ff0ff40'],[24,'#7ff0ffb0'],[9,'#ffffff']]){g.strokeStyle=c;g.lineWidth=w+Math.sin(T*40)*w*.12;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*1300,y+Math.sin(a)*1300);g.stroke()}}
   for(const s of shots)oval(g,s.splash?'#ffd56b':'#c8fbff',s.x,s.y,s.splash?7:4.5,s.splash?7:4.5);
   for(const f of fx){g.globalAlpha=Math.min(1,f.t/f.m*1.4);
     if(f.ring){g.strokeStyle=f.hot?'#ffd56b':'#cfc0ff';g.lineWidth=5;g.beginPath();g.arc(f.x,f.y,f.ring*(1-f.t/f.m*.7),0,7);g.stroke()}
@@ -359,6 +456,6 @@ const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S,sel,ch:$('channel').value}));
 hot?.ready?hot.ready(boot):boot(hot?.data);
 // Hook for the automated balance test.
-window.td={step,build,upgrade,command,upCost,PADS,TOWERS,get S(){return S},set muted(v){mute=v}};
+window.td={step,beamOn,beamOff,ban,boom,worst,spawn,startEvent,draw,get beam(){return beam},build,upgrade,command,upCost,PADS,TOWERS,get S(){return S},set muted(v){mute=v}};
 }
 </script></body></html>
